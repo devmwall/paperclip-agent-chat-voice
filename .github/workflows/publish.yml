@@ -58,22 +58,19 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         working-directory: ${{ runner.temp }}/npm
         run: echo '0cef031b0154fdb1288d25ab28860f06161628b7cd4534fad5c4463c12d97708  paperclip-plugin-agent-chat-voice-0.4.0.tgz' | sha256sum --check
-      - name: Verify npm staging without submitting
-        if: inputs.mode == 'verify-only'
-        run: npm stage publish "$RUNNER_TEMP"/npm/*.tgz --dry-run --ignore-scripts --access public --registry=https://registry.npmjs.org
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: npm-package
           path: ${{ runner.temp }}/npm/*.tgz
           if-no-files-found: error
 
   first-release:
-    name: Stage 0.4.0 for npm approval
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'stage-first-release'
+    name: First npm release (${{ inputs.mode }})
+    if: github.event_name == 'workflow_dispatch'
     needs: package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: npm-package
       - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
@@ -81,7 +78,11 @@ jobs:
           node-version: 24.23.0
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Verify npm staging without submitting
+        if: inputs.mode == 'verify-only'
+        run: npm stage publish ./paperclip-plugin-agent-chat-voice-0.4.0.tgz --dry-run --ignore-scripts --access public
       - name: Stage the first version
+        if: inputs.mode == 'stage-first-release'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
         run: |
@@ -97,7 +98,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: npm-package
       - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
