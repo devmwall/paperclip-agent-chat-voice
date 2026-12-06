@@ -6,6 +6,10 @@ dest=/opt/paperclip-voice
 models="${1:?path to verified local models}"
 models="$(realpath "$models")"
 (cd "$models" && sha256sum -c "$root/deploy/models.sha256")
+test -r /etc/paperclip-voice/access.json || { echo "Configure /etc/paperclip-voice/access.json first." >&2; exit 1; }
+id paperclip >/dev/null
+id paperclip-voice >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin paperclip-voice
+sudo install -d -m 700 -o paperclip -g paperclip /var/lib/paperclip/voice-bridge
 sudo install -d "$dest"/{server,models/whisper}
 while read -r digest file; do
   sudo install -m 644 "$models/$file" "$dest/models/$file"

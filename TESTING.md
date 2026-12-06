@@ -5,10 +5,11 @@
 Use Node 24.23.0. From the repository root:
 
 ```bash
-(cd bridge && npm ci && npm test)
+npm ci
+VOICE_ACCESS_FILE="$PWD/deploy/access.example.json" npm test
 ```
 
-This builds the worker, manifest, and UI; typechecks the worker and React components; and runs the SDK harness and reply-publication tests. The default development build uses the example roster. `VOICE_ACCESS_FILE=/absolute/path/to/access.json` selects a different build-time roster; installation uses `/etc/paperclip-voice/access.json`.
+This builds the worker, manifest, and UI; typechecks the worker and React components; and runs the SDK harness and reply-publication tests. The fixture is read when the tests load the manifest, not during the build. `npm pack` never needs a roster.
 
 ## Browser checks (test board required)
 
@@ -28,9 +29,10 @@ export CHROME=/path/to/chromium
 | Command | Check |
 | --- | --- |
 | `node tests/panel-layout.mjs` | Checks viewport containment and clickable mute/end controls at desktop and two small screen sizes. No microphone or agent run. |
+| `node tests/settings-form.mjs` | Checks immediate all-agent overrides, section order, and restoration after a browser-local save and reload. |
 | `TEST_WORD=banana node tests/native-browser.mjs` | Sends one synthetic spoken turn and verifies the submitted comment, final response, and non-silent playback. Requires `TEST_WAV`. |
 | `FULL=1 TYPE_IN_CALL=1 MOBILE=1 TEST_WORD=copper node tests/native-browser.mjs` | Tests editable dictation, continuity from a typed turn, playback, interruption, and ending a call. Use the follow-up phrase below. |
-| `node tests/plugin-lifecycle.mjs` | Exercises disable/enable, company switches, uninstall/reinstall, and typed chat. Requires the “banana” WAV and a plugin administrator. |
+| `node tests/plugin-lifecycle.mjs` | Exercises disable/enable, company switches, uninstall/reinstall, and typed chat. Requires the “banana” WAV, a plugin administrator, and `VOICE_PLUGIN_DIR` set to the absolute installed package directory on the test host. |
 | `node tests/speech-outage.mjs` | With the speech socket **and** service already stopped on the test board, verifies that typed chat still works. Restore both after testing. |
 
 Generate a fake Chromium microphone (no recording needed):

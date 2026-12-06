@@ -105,6 +105,7 @@ async function verify() {
   const postedVoice = await accepted;
   assert.ok(postedVoice.ok());
   const receipt = await postedVoice.json();
+  if (process.env.TEST_TRANSCRIPT_PATTERN) assert.match(receipt.body, new RegExp(process.env.TEST_TRANSCRIPT_PATTERN, "is"));
   assert.equal(receipt.authorUserId, acl.boardUserId);
   assert.equal(receipt.clientRequestId, submitted.at(-1).clientRequestId);
   if (process.env.END_EARLY) {

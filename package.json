@@ -1,0 +1,36 @@
+{
+  "name": "paperclip-plugin-agent-chat-voice",
+  "version": "0.4.0",
+  "description": "Private, local speech for Paperclip Agent Chat",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/devmwall/paperclip-agent-chat-voice.git" },
+  "engines": { "node": ">=24.23.0 <25" },
+  "type": "module",
+  "files": [
+    "bridge/dist/*.js", "bridge/dist/ui/index.js",
+    "server/*.py", "server/requirements.lock",
+    "deploy/access.example.json", "deploy/*.sh", "deploy/models.sha256",
+    "deploy/paperclip-native-voice.*", "deploy/patches", "docs", "TESTING.md"
+  ],
+  "paperclipPlugin": {
+    "manifest": "./bridge/dist/manifest.js",
+    "worker": "./bridge/dist/worker.js",
+    "ui": "./bridge/dist/ui/"
+  },
+  "scripts": {
+    "build": "cd bridge && tsc && tsc -p ui/tsconfig.json && node build-ui.mjs",
+    "test": "npm run build && node --test bridge/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "2026.1202.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.18",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.48.0",
+    "react": "19.2.8",
+    "typescript": "5.9.3"
+  }
+}

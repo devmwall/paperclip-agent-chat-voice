@@ -31,6 +31,7 @@ class Offer(Providers):
     voice: str = Field(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
     readAloud: bool
     autoPlayback: bool
+    autoSendPauseSeconds: float | None = Field(default=None, ge=0.5, le=10)
     sdp: str = Field(min_length=1, max_length=65536)
 
 
@@ -118,7 +119,7 @@ def production():
     @app.post("/offer")
     async def offer(data: Offer):
         # The socket is accessible only to the authenticated Paperclip worker.
-        access = json.loads(Path("/etc/paperclip-voice/access.json").read_text())
+        access = json.loads(Path(os.getenv("VOICE_ACCESS_FILE", "/etc/paperclip-voice/access.json")).read_text())
         agent = str(data.agent)
         if agent not in access.get("nativeAgents", []) or agent not in access["agents"]:
             raise HTTPException(403)
@@ -133,7 +134,8 @@ def production():
                 try:
                     async with asyncio.timeout(3600):
                         await build_worker(connection, Media(connection, data), data.voice, capture=data.capture,
-                                           media_controls=True, stt_provider=data.stt, tts_provider=data.tts)
+                                           media_controls=True, stt_provider=data.stt, tts_provider=data.tts,
+                                           auto_send_pause=data.autoSendPauseSeconds)
                 except Exception as exc:
                     logger.warning("Native media stopped: {}", type(exc).__name__)
                 finally:

@@ -3,6 +3,7 @@ import { Headphones, Mic, MicOff, PhoneOff, Square, Volume2 } from "lucide-react
 import { usePluginAction } from "@paperclipai/plugin-sdk/ui";
 import { MediaPeer, type SpeechEvent } from "./MediaPeer";
 import { finalReply, publishedReply, type IssueComment } from "./finalReply";
+export { VoiceSettings } from "./VoiceSettings";
 
 // The board compiles its CSS independently of the plugin. Keep critical
 // positioning in the bundle so a missing host utility cannot leave offsets auto.

@@ -46,7 +46,7 @@ class SessionProcessor(FrameProcessor):
 
 
 def build_worker(connection, chat, voice, *, capture=True, media_controls=False,
-                 stt_provider="whisper", tts_provider="kokoro"):
+                 stt_provider="whisper", tts_provider="kokoro", auto_send_pause=None):
     models = Path(os.environ["VOICE_MODELS"])
     model = models / "kokoro-v1.0.int8.onnx"
     voices = models / "voices-v1.0.bin"
@@ -77,8 +77,11 @@ def build_worker(connection, chat, voice, *, capture=True, media_controls=False,
         audio_in_enabled=capture, audio_out_enabled=True))
     inputs = [transport.input()]
     if capture:
+        # Keep one STT segment across thinking pauses in hands-free calls.
+        # Draft-only capture still returns editable text promptly.
+        stop_secs = .65 if auto_send_pause is None else auto_send_pause
         inputs.extend([
-            VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=.65))),
+            VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=stop_secs))),
             PocketSphinxSTT() if stt_provider == "pocketsphinx" else
             TimedWhisper(device=os.getenv("VOICE_STT_DEVICE", "cpu"),
                          compute_type=os.getenv("VOICE_STT_COMPUTE", "int8"),

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { definePlugin, runWorker, type AgentSessionEvent } from "@paperclipai/plugin-sdk";
 import { SpeechLease, speechRequest } from "./media.js";
-import { settings } from "./settings.js";
+import { policyPath, settings } from "./settings.js";
 
 const hash = (s: string) => createHash("sha256").update(s).digest();
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -50,6 +50,7 @@ export function sessionBridge(database: string, policy: string) {
           || !sdp.startsWith("v=0") || sdp.length > 65536) throw new Error("Invalid media offer");
         const owner = await lease.open();
         return speechRequest("/offer", { owner, agent, sdp, capture: mode !== "read", ...prefs,
+          autoSendPauseSeconds: mode === "call" && prefs.autoSend ? prefs.autoSendPauseSeconds : null,
           autoPlayback: mode === "call" && prefs.autoPlayback });
       });
       ctx.actions.register("session", async (params, context) => {
@@ -174,7 +175,7 @@ export function sessionBridge(database: string, policy: string) {
 }
 const plugin = sessionBridge(
   "/var/lib/paperclip/voice-bridge/turns.sqlite",
-  "/etc/paperclip-voice/access.json",
+  policyPath,
 );
 export default plugin;
 runWorker(plugin, import.meta.url);

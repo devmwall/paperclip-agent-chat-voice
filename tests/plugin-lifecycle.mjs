@@ -22,7 +22,9 @@ async function api(method, path, data) {
 const route = `/plugins/${key}`;
 const cfg = body => api("POST", route + "/config", { companyId: company, configJson: body });
 const config = async () => (await api("GET", route + `/config?companyId=${company}`))?.configJson ?? {};
-const install = () => api("POST", "/plugins/install", { packageName: "/opt/paperclip-voice/bridge", isLocalPath: true });
+const packageDir = process.env.VOICE_PLUGIN_DIR;
+assert.ok(packageDir?.startsWith("/"), "Set VOICE_PLUGIN_DIR to the installed package directory on your test board");
+const install = () => api("POST", "/plugins/install", { packageName: packageDir, isLocalPath: true });
 let original, phase = "initial";
 try {
   const { email, password } = JSON.parse(await readFile(process.env.BOARD_LOGIN));

@@ -9,6 +9,13 @@ import manifest from "./dist/manifest.js";
 import { sessionBridge } from "./dist/worker.js";
 import { settings } from "./dist/settings.js";
 
+test("auto-send waits three seconds unless a supported pause is configured", () => {
+  const pause = config => settings(config, "a", "af_heart").autoSendPauseSeconds;
+  assert.equal(pause({}), 3);
+  for (const seconds of [0.5, 2.5, 7, 10]) assert.equal(pause({ autoSendPauseSeconds: seconds }), seconds);
+  for (const invalid of [0, 11, NaN, "3"]) assert.equal(pause({ autoSendPauseSeconds: invalid }), 3);
+});
+
 test("all-agent settings override without overwriting either provider's individual choices", () => {
   const prefs = { agents: { a: { enabled: false, voice: "am_adam", espeakVoice: "en-gb" } } };
   const read = extra => settings({ ...prefs, ...extra }, "a", "af_heart");

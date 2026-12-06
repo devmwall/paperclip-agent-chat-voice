@@ -12,3 +12,4 @@ board-key*
 *.sqlite*
 *.wav
 /models/
+*.tgz
