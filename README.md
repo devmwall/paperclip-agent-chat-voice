@@ -8,11 +8,15 @@ Speech recognition and playback run on your own host. The plugin does not record
 
 **Supported host:** self-hosted Paperclip [`v2026.1202.0`](https://github.com/paperclipai/paperclip/tree/v2026.1202.0) on Linux with systemd, Node 24.23.0, Python 3.11, and an authenticated HTTPS board on Tailscale. This version of Paperclip needs two chat extension points supplied by the included UI patch.
 
-1. **Install the prebuilt npm package** on the Paperclip server. It is distributed through [GitHub Releases](https://github.com/devmwall/paperclip-agent-chat-voice/releases), not the npm registry. You do not need a checkout or a TypeScript build:
+**On a prepared board**, open **Settings → Instance → Plugins → Install Plugin** and enter [`paperclip-plugin-agent-chat-voice`](https://www.npmjs.com/package/paperclip-plugin-agent-chat-voice). The public package requires no npm token. From the Paperclip CLI, the equivalent is `paperclipai plugin install paperclip-plugin-agent-chat-voice`.
+
+**On a new board**, use the package locally for the one-time host setup:
+
+1. **Install the prebuilt npm package** on the Paperclip server. You do not need a checkout or a TypeScript build:
 
    ```bash
    sudo npm install --prefix /opt/paperclip-plugins --omit=dev --ignore-scripts \
-     https://github.com/devmwall/paperclip-agent-chat-voice/releases/download/v0.4.0/paperclip-plugin-agent-chat-voice-0.4.0.tgz
+     paperclip-plugin-agent-chat-voice@0.4.0
    export VOICE_PACKAGE=/opt/paperclip-plugins/node_modules/paperclip-plugin-agent-chat-voice
    ```
 
@@ -46,7 +50,7 @@ You can keep typing during a call. A spoken turn does not send an unsent typed d
 
 ## Updates and removal
 
-For a plugin-only update, disable Voice, install the new release tarball into the **same npm prefix**, then re-enable it. No Paperclip restart or board rebuild is needed. If a release changes the speech service or if you upgrade Paperclip itself, see [host maintenance](docs/host-setup.md#maintenance).
+For a plugin-only update, use Paperclip’s plugin upgrade command for registry installs. For a local-path install, disable Voice, install the new npm version into the **same npm prefix**, then re-enable it. No Paperclip restart or board rebuild is needed. If a release changes the speech service or if you upgrade Paperclip itself, see [host maintenance](docs/host-setup.md#maintenance).
 
 Disable Voice to return immediately to typed chat. A regular (non-purge) uninstall retains company settings. Neither operation removes conversations or cancels agent work.
 
