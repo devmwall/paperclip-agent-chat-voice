@@ -10,6 +10,7 @@ export class MediaPeer {
   private stream?: MediaStream;
   private muted = false;
   private heartbeat?: number;
+  get microphoneStream() { return this.stream; }
   constructor(private action: PluginActionFn, private agent: string, private event: (e: SpeechEvent) => void) {
     this.pc.ontrack = ({ track }) => {
       this.audio.srcObject = new MediaStream([track]);

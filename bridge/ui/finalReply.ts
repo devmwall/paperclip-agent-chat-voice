@@ -10,6 +10,24 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 
 type Run = { runId: string; status: string; agentId: string; contextIssueId: string;
   wakeCommentId?: string; contextCommentId?: string; wakeCommentIds?: string[]; firstTurnCommentIds?: string[] };
+type RunDetail = { id: string; companyId: string; agentId: string; status: string; nextEventSeq: number;
+  resultJson?: { presentationDecision?: RunPresentationDecision; truncationReason?: string } };
+type RunEvent = { runId: string; agentId: string; companyId: string; seq: number; stream: string;
+  eventType: string; payload?: { presentationDecision?: RunPresentationDecision } };
+
+// Paperclip omits the decision from oversized result JSON. Run completion also
+// writes it to a system event near the end of the run. Read only its selection.
+async function decisionFromEvents(run: RunDetail, checkedThrough: number, deadline: number, signal: AbortSignal) {
+  for (let end = run.nextEventSeq - 1; end > checkedThrough && Date.now() < deadline;) {
+    const after = Math.max(checkedThrough, end - 32);
+    const events = await get<RunEvent[]>(`/heartbeat-runs/${run.id}/events?afterSeq=${after}&limit=${end - after}`, signal);
+    const receipt = events.reverse().find(event => event.seq <= end && event.stream === "system" &&
+      event.eventType === "run.presentation.resolved" && event.runId === run.id &&
+      event.companyId === run.companyId && event.agentId === run.agentId);
+    if (receipt) return receipt.payload?.presentationDecision;
+    end = after;
+  }
+}
 
 // The same receipt governs automatic playback and an explicit click on a saved bubble.
 export async function publishedReply(company: string, issue: string, agent: string, runId: string,
@@ -19,13 +37,17 @@ export async function publishedReply(company: string, issue: string, agent: stri
   // latest comment while publication is pending.
   const deadline = Date.now() + 15000;
   let decision: RunPresentationDecision | undefined;
+  let checkedThrough = 0;
   while (Date.now() < deadline) {
     signal.throwIfAborted();
-    const detail = await get<{ id: string; companyId: string; agentId: string; status: string;
-      resultJson?: { presentationDecision?: RunPresentationDecision } }>(`/heartbeat-runs/${runId}`, signal);
+    const detail = await get<RunDetail>(`/heartbeat-runs/${runId}`, signal);
     if (detail.id !== runId || detail.companyId !== company || detail.agentId !== agent ||
         !["succeeded", "running", "queued"].includes(detail.status)) break;
     decision = detail.status === "succeeded" ? detail.resultJson?.presentationDecision : undefined;
+    if (!decision && detail.status === "succeeded" && detail.resultJson?.truncationReason === "oversized_result_json") {
+      decision = await decisionFromEvents(detail, checkedThrough, deadline, signal);
+      checkedThrough = detail.nextEventSeq - 1;
+    }
     if (decision) break;
     await new Promise(resolve => setTimeout(resolve, 400));
   }

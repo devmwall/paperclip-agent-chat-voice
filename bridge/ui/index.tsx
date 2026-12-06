@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback, useSyncExter
 import { Headphones, Mic, MicOff, PhoneOff, Square, Volume2 } from "lucide-react";
 import { usePluginAction } from "@paperclipai/plugin-sdk/ui";
 import { MediaPeer, type SpeechEvent } from "./MediaPeer";
+import { VoiceStatus } from "./VoiceStatus";
 import { finalReply, publishedReply, type IssueComment } from "./finalReply";
 export { VoiceSettings } from "./VoiceSettings";
 
@@ -229,7 +230,8 @@ function Controller({ agent, user, company, issue, events }: Chat) {
   return <>
     {value && mode && <aside aria-label="Active voice session" style={panelStyle}
       className="z-50 flex flex-wrap items-center gap-1 rounded-lg border bg-popover p-2 text-popover-foreground shadow-md">
-      <span role="status" className="px-1 text-xs text-muted-foreground">{mode === "dictate" && "Dictation · "}{value.state}{muted && " · Muted"}</span>
+      <VoiceStatus stream={ready.current ? peer.current?.microphoneStream : undefined}
+        state={value.state} dictating={mode === "dictate"} muted={muted} />
       {mode !== "read" && <Button type="button" size="sm" variant="ghost" onClick={value.toggleMute}>{muted ? <MicOff /> : <Mic />}{muted ? "Unmute" : "Mute"}</Button>}
       <Button type="button" size="sm" variant="ghost" onClick={() => {
         readRequest.current?.abort();

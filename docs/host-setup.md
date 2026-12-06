@@ -59,7 +59,7 @@ Return to [Install, step 3](../README.md#install) to register the plugin and tes
 | Change or symptom | Action |
 | --- | --- |
 | Roster changed | Update the root-owned policy and reload the plugin (disable/enable) to refresh the settings schema. The same package works on every host; the roster is read on the board, never baked into the tarball. |
-| Plugin UI or settings update | Disable Voice, install the new npm tarball in the same prefix, and enable Voice. Company preferences use the stable plugin ID `asbilled.session-bridge`. Saving a configuration closes active calls. |
+| Plugin UI or settings update | For an npm install in Paperclip, use `paperclipai plugin upgrade asbilled.session-bridge`. For a local-path install, update the package at the same path and reload the plugin. To switch from a local path to npm, end active calls, use a regular (non-purge) uninstall, then install `paperclip-plugin-agent-chat-voice` by name. Paperclip restores the existing plugin record and company settings. |
 | Speech service update | End active calls and rerun the new release’s `install-server.sh` with the verified models. It restarts speech only. |
 | Paperclip upgrade | Check whether upstream now provides compatible slots; otherwise rebase and test the patch for the new release before publishing board assets. |
 | No controls in chat | Check plugin status, company/user/agent IDs, the feature switches, and the board patch. Refresh the board after replacing assets. |

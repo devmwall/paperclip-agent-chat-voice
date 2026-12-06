@@ -75,6 +75,34 @@ async function verify() {
   }
   await button("Start voice conversation").waitFor({ timeout: 30000 });
   assert.equal((await latestPeer()).mic, undefined);
+  if (process.env.MIC_LEVEL_ONLY) {
+    // Supply a WAV with leading silence followed by several seconds of speech.
+    await page.route("**/api/issues/*/comments", route =>
+      route.request().method() === "POST" ? route.abort() : route.continue());
+    const meter = page.getByRole("meter", { name: "Microphone input level" });
+    const active = page.getByRole("status").filter({ hasText: "Picking up sound" });
+    for (const start of ["Dictate into message", "Start voice conversation"]) {
+      await button(start).click();
+      await page.locator('[role="meter"][aria-valuetext="Quiet"]').waitFor();
+      await active.waitFor();
+      assert.ok(Number(await meter.getAttribute("aria-valuenow")) > 0);
+      await button("Mute").click();
+      assert.equal(await meter.getAttribute("aria-valuetext"), "Muted");
+      assert.equal(await meter.getAttribute("aria-valuenow"), "0");
+      await button("Unmute").click();
+      await active.waitFor();
+      if (start === "Dictate into message") {
+        await page.locator('[role="meter"][aria-valuetext="Quiet"]').waitFor();
+        await page.waitForFunction(() => !!document.querySelector('[data-testid="task-chat-composer-input"]')?.textContent?.trim());
+      }
+      await button("End voice").click();
+      await meter.waitFor({ state: "detached" });
+      assert.equal((await latestPeer()).state, "closed");
+      console.log(`${start}: quiet, input detected, muted, resumed, ended`);
+    }
+    assert.equal(submitted.length, 0);
+    return;
+  }
   if (process.env.HISTORY_ONLY) {
     const selected = page.waitForResponse(r => r.request().method() === "GET" && /\/api\/issues\/[^/]+\/comments\/[^/?]+$/.test(r.url()));
     await button("Read aloud").last().click();
@@ -83,6 +111,7 @@ async function verify() {
     await audible();
     assert.equal(await page.evaluate(() => window.spoken.filter(e => e.reason === "manual").map(e => e.text).join("")), comment.body);
     assert.equal((await latestPeer()).mic, false);
+    assert.equal(await page.getByRole("meter", { name: "Microphone input level" }).count(), 0);
     assert.equal(submitted.length, 0);
     await button("End voice").click();
     console.log(`${info.name}: played published comment ${comment.id}, no mic or new turn.`);

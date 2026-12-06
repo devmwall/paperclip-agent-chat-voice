@@ -16,16 +16,16 @@ Speech recognition and playback run on your own host. The plugin does not record
 
    ```bash
    sudo npm install --prefix /opt/paperclip-plugins --omit=dev --ignore-scripts \
-     paperclip-plugin-agent-chat-voice@0.4.0
+     paperclip-plugin-agent-chat-voice@0.4.1
    export VOICE_PACKAGE=/opt/paperclip-plugins/node_modules/paperclip-plugin-agent-chat-voice
    ```
 
 2. **First installation on this board?** Follow [Host setup](docs/host-setup.md) to authorize the board user and agents, start the local speech service, and add the chat controls to the board. The package includes the files for all three. Skip this step for a plugin-only update on a prepared host.
 
-3. **Register the installed package** using a Paperclip CLI signed in as an instance administrator and pointed at this board:
+3. **Install by name in Paperclip** using **Install Plugin** or a Paperclip CLI signed in as an instance administrator and pointed at this board:
 
    ```bash
-   paperclipai plugin install --local "$VOICE_PACKAGE"
+   paperclipai plugin install paperclip-plugin-agent-chat-voice --version 0.4.1
    ```
 
 4. Open **Settings → Instance → Plugins → Paperclip Voice → Configure** and click **Test Configuration**. Then open an authorized agent’s chat. The microphone and headphones buttons appear above the composer.
@@ -39,7 +39,7 @@ Speech recognition and playback run on your own host. The plugin does not record
 | Hear a previous reply | **Read aloud** on the reply | Plays that message without opening the microphone. |
 | Stop speaking or listening | **Mute**, **Interrupt audio**, or **End voice** | Mute the microphone, cut off playback, or close the call. Ending voice leaves accepted agent work and chat history intact. |
 
-You can keep typing during a call. A spoken turn does not send an unsent typed draft or its attachments.
+During calls and dictation, the microphone level meter responds to incoming sound before transcription. You can keep typing during a call. A spoken turn does not send an unsent typed draft or its attachments.
 
 ## Configure it
 
