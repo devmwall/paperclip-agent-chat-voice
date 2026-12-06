@@ -60,4 +60,6 @@ npm pack  # Builds the installable release tarball
 
 `bridge/` contains the plugin worker and UI; `server/` contains the private speech service. The board patch contributes generic chat slots. The native composer handles submission, and playback reads the saved assistant comment selected by the successful run. See [Testing](TESTING.md) for browser and microphone checks.
 
+Maintainers: see [Publish through GitHub Actions](docs/npm-releases.md) for the first npm release and subsequent tagged releases.
+
 [MIT license](LICENSE). The upstream license for Paperclip patch context is [included separately](deploy/patches/PAPERCLIP-LICENSE.txt). Downloaded speech models retain their upstream licenses.

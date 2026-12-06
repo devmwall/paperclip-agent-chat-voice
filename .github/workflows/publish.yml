@@ -1,0 +1,107 @@
+name: Publish to npm
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify or stage the existing v0.4.0 release (run from main)
+        type: choice
+        required: true
+        default: verify-only
+        options:
+          - verify-only
+          - stage-first-release
+
+permissions: {}
+concurrency:
+  group: npm-${{ github.event_name == 'workflow_dispatch' && 'v0.4.0' || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Test and pack
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && 'v0.4.0' || github.ref_name }}
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/tags/v0.4.0' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: Check package identity and release tag
+        run: |
+          node --input-type=commonjs - <<'JS'
+          const assert = require('node:assert/strict');
+          const { name, version } = require('./package.json');
+          assert.equal(name, 'paperclip-plugin-agent-chat-voice');
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.equal(`v${version}`, process.env.TAG);
+          JS
+      - run: npm ci
+      - run: npm test
+        env:
+          VOICE_ACCESS_FILE: deploy/access.example.json
+      - name: Pack the tested build
+        run: |
+          mkdir "$RUNNER_TEMP/npm"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npm"
+      - name: Match the first package to the existing GitHub release
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ${{ runner.temp }}/npm
+        run: echo '0cef031b0154fdb1288d25ab28860f06161628b7cd4534fad5c4463c12d97708  paperclip-plugin-agent-chat-voice-0.4.0.tgz' | sha256sum --check
+      - name: Verify npm staging without submitting
+        if: inputs.mode == 'verify-only'
+        run: npm stage publish "$RUNNER_TEMP"/npm/*.tgz --dry-run --ignore-scripts --access public --registry=https://registry.npmjs.org
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm/*.tgz
+          if-no-files-found: error
+
+  first-release:
+    name: Stage 0.4.0 for npm approval
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'stage-first-release'
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-package
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24.23.0
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Stage the first version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
+        run: |
+          : "${NODE_AUTH_TOKEN:?Add the stage-only NPM_BOOTSTRAP_TOKEN Actions secret first}"
+          npm stage publish ./paperclip-plugin-agent-chat-voice-0.4.0.tgz --ignore-scripts --access public
+
+  publish:
+    name: Publish tagged version with npm trusted publishing
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: npm-package
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - run: npm publish ./*.tgz --ignore-scripts --provenance --access public --registry=https://registry.npmjs.org
