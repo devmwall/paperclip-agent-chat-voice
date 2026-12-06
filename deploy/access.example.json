@@ -1,0 +1,8 @@
+{
+  "boardUserId": "YOUR_BOARD_USER_ID",
+  "company": "YOUR_COMPANY_UUID",
+  "nativeAgents": ["YOUR_AGENT_UUID"],
+  "agents": {
+    "YOUR_AGENT_UUID": { "name": "Example agent", "voice": "af_heart" }
+  }
+}

@@ -1,0 +1,32 @@
+[Unit]
+Description=Paperclip Agent Chat local speech
+After=network-online.target tailscaled.service
+Requires=paperclip-native-voice.socket
+
+[Service]
+User=paperclip-voice
+Group=paperclip-voice
+WorkingDirectory=/opt/paperclip-voice/server
+EnvironmentFile=/etc/paperclip-voice/voice.env
+Environment=VOICE_MODELS=/opt/paperclip-voice/models LOGURU_LEVEL=WARNING HF_HUB_OFFLINE=1 DO_NOT_TRACK=1 PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+ExecStart=/opt/paperclip-voice/venv/bin/python -m uvicorn native_media:production --factory --fd 3 --no-access-log --no-proxy-headers
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNetworkInterfaces=lo tailscale0
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=100.64.0.0/10
+IPAddressAllow=fd7a:115c:a1e0::/48
+
+[Install]
+WantedBy=multi-user.target

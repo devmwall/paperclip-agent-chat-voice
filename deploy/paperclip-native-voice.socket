@@ -1,0 +1,12 @@
+[Unit]
+Description=Private Paperclip speech signaling socket
+
+[Socket]
+ListenStream=/run/paperclip-native-voice.sock
+SocketUser=paperclip
+SocketGroup=paperclip
+SocketMode=0600
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target

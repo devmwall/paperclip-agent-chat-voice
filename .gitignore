@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+access.json
+login.json
+voice.env
+board-key*
+*.sqlite*
+*.wav
+/models/

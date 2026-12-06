@@ -1,0 +1,152 @@
+--- a/ui/src/components/task-chat/TaskChatBubble.tsx
++++ b/ui/src/components/task-chat/TaskChatBubble.tsx
+@@ -43,6 +43,7 @@
+   type AttachmentRef,
+ } from "./task-chat-attachments";
+ import { TaskChatBubbleActions } from "./TaskChatBubbleActions";
++import { ChatOutlet } from "@/plugins/agent-chat";
+ import { TaskChatSystemNotice } from "./TaskChatSystemNotice";
+ import type { TaskChatMessageItem } from "./task-chat-model";
+ 
+@@ -298,6 +299,8 @@
+           >
+             {bodyText}
+           </MarkdownBody>
++          {!isHuman && !item.streaming && !item.optimistic && !item.chatMessage && item.origin === "comment" &&
++            item.channel !== "progress" && <ChatOutlet placement="reply" comment={item.id} run={item.sourceRunId} />}
+         </div>
+       ) : null}
+       {!artifactsV1 && imageRefs.length > 0 ? (
+--- a/ui/src/components/task-chat/TaskChatComposer.tsx
++++ b/ui/src/components/task-chat/TaskChatComposer.tsx
+@@ -79,6 +79,7 @@
+ import { ComposerImageAttachments, type ComposerImageAttachment } from "./ComposerImageAttachments";
+ import { ComposerRunSettingsPicker } from "./ComposerRunSettingsPicker";
+ import { TaskChatComposerBar } from "./TaskChatComposerBar";
++import { ChatOutlet } from "@/plugins/agent-chat";
+ import { ComposerAddMenu, ComposerModeChip, ComposerPrivacyChip } from "./ComposerAddMenu";
+ import { supportsComposerModel, type ComposerRunSettings } from "./composer-run-settings";
+ import { useCoordinatorPresentation } from "@/components/coordinator/CoordinatorPresentation";
+@@ -1537,6 +1538,16 @@
+ 
+           {creation?.details}
+ 
++          {conversationMode && !queuedEdit && !creation && onAdd && <ChatOutlet placement="composer"
++            disabled={Boolean(disabled || pause || uncertainSubmission || submitting)}
++            appendDraft={text => changeBody([bodyRef.current, text].filter(Boolean).join(" "))}
++            submitMessage={async (text, requestId) => {
++              if (disabled || pause || uncertainSubmission || submitting) throw new Error("Composer unavailable");
++              if (pendingMode !== workMode && onWorkModeChange) await onWorkModeChange(pendingMode);
++              await onAdd(text, undefined, undefined, undefined, requestId, runSettings ?? undefined);
++            }}
++          />}
++
+           <div
+             className={cn("mt-2 flex items-center gap-x-2 gap-y-3", mobile && !queuedEdit ? "flex-nowrap" : "flex-wrap")}
+             data-testid="task-chat-composer-actions"
+--- a/ui/src/pages/AgentChat.tsx
++++ b/ui/src/pages/AgentChat.tsx
+@@ -14,6 +14,7 @@
+ import { isUuidLike, type Issue } from "@paperclipai/shared";
+ import { afterVisibleConversationPaint } from "@/lib/onboarding-chat";
+ import { Button } from "@/components/ui/button";
++import { AgentChatExtensions } from "@/plugins/agent-chat";
+ 
+ export function AgentChat() {
+   const { agentRef = "" } = useParams<{ agentRef: string }>();
+@@ -142,10 +143,10 @@
+         <span>{greetingError}</span>
+         <Button variant="outline" size="sm" onClick={() => setGreetingAttempt(attempt => attempt + 1)}>Retry welcome</Button>
+       </div>}
+-      <TaskDetailSurface
+-        key={`${agent.id}:${userId}`}
+-        conversation={{ agent, issue: chat.data ?? null, ensureIssue, onReady }}
+-      />
++      <AgentChatExtensions key={`${agent.companyId}:${agent.id}:${userId}`} company={agent.companyId}
++        agent={agent.id} user={userId ?? ""} issue={chat.data?.id}>
++        <TaskDetailSurface conversation={{ agent, issue: chat.data ?? null, ensureIssue, onReady }} />
++      </AgentChatExtensions>
+     </>
+   );
+ }
+--- a/ui/src/pages/IssueDetail.tsx
++++ b/ui/src/pages/IssueDetail.tsx
+@@ -237,6 +237,7 @@
+ import { useClassicTaskInterfaceEnabled } from "../hooks/useClassicTaskInterfaceEnabled";
+ import { useStreamlinedUiEnabled } from "../hooks/useStreamlinedUiEnabled";
+ import { workModeMetaFor } from "../lib/work-mode-meta";
++import { useAgentChatExtensions, notifyChatSubmit } from "@/plugins/agent-chat";
+ import { IssueContinuationHandoff } from "../components/IssueContinuationHandoff";
+ import { IssueAttachmentsSection } from "../components/IssueAttachmentsSection";
+ import { IssueDocumentsSection } from "../components/IssueDocumentsSection";
+@@ -3261,6 +3262,7 @@
+   onReady?: () => void;
+ } }) {
+   const { issueId: routeIssueId, companyPrefix } = useParams<{ issueId: string; companyPrefix: string }>();
++  const chatExtensions = useAgentChatExtensions();
+   const issueId = conversation ? conversation.issue?.id : routeIssueId;
+   const isAgentChatRoute = Boolean(conversation);
+   const persistedAgentChat = Boolean(conversation?.issue);
+@@ -7045,9 +7047,10 @@
+         });
+         return;
+       }
+-      await addComment.mutateAsync({ body, reopen, attachmentIds, clientRequestId, runSettings });
+-    },
+-    [addComment, addCommentAndReassign, issue?.conversationAgentId],
++      const saved = await addComment.mutateAsync({ body, reopen, attachmentIds, clientRequestId, runSettings });
++      notifyChatSubmit(chatExtensions, saved);
++    },
++    [addComment, addCommentAndReassign, issue?.conversationAgentId, chatExtensions],
+   );
+   const handleCommentImageUpload = useCallback(
+     async (file: File) => {
+--- /dev/null
++++ b/ui/src/plugins/agent-chat.tsx
+@@ -0,0 +1,46 @@
++import { createContext, useContext, useState, type ReactNode } from "react";
++import { useQuery } from "@tanstack/react-query";
++import type { IssueComment } from "@paperclipai/shared";
++import { pluginsApi } from "@/api/plugins";
++import { queryKeys } from "@/lib/queryKeys";
++import { PluginSlotMount, usePluginSlots, type ResolvedPluginSlot } from "./slots";
++
++type Scope = { company: string; agent: string; user: string; issue?: string };
++type Extensions = Scope & { events: EventTarget; toolbar: ResolvedPluginSlot[]; annotations: ResolvedPluginSlot[] };
++const Context = createContext<Extensions | null>(null);
++export const useAgentChatExtensions = () => useContext(Context);
++
++/** Scope the existing agent toolbar and comment annotations to this mounted chat.
++ * Keep the native tree mounted when the installed contributions change. */
++export function AgentChatExtensions({ children, ...scope }: Scope & { children: ReactNode }) {
++  const [events] = useState(() => new EventTarget());
++  useQuery({ queryKey: queryKeys.plugins.uiContributions, queryFn: () => pluginsApi.listUiContributions(),
++    refetchInterval: 3000, refetchIntervalInBackground: true });
++  const { slots: toolbar } = usePluginSlots({ slotTypes: ["toolbarButton"], entityType: "agent", companyId: scope.company });
++  const { slots: annotations } = usePluginSlots({ slotTypes: ["commentAnnotation"], entityType: "comment", companyId: scope.company });
++  return <Context.Provider value={{ ...scope, events, toolbar, annotations }}>
++    {children}
++    <ChatOutlet placement="chat" />
++  </Context.Provider>;
++}
++
++export function notifyChatSubmit(scope: Extensions | null, comment: IssueComment) {
++  scope?.events.dispatchEvent(new CustomEvent("submitted", { detail: comment }));
++}
++
++export function ChatOutlet({ placement, comment, ...props }: {
++  placement: "chat" | "composer" | "reply"; comment?: string; run?: string;
++  disabled?: boolean; appendDraft?: (text: string) => void;
++  submitMessage?: (text: string, requestId: string) => Promise<void>;
++}) {
++  const chat = useAgentChatExtensions();
++  if (!chat) return null;
++  const { company, agent, user, issue, events, toolbar, annotations } = chat;
++  const isReply = placement === "reply";
++  const id = isReply ? "agent-chat-comment" : "agent-chat-toolbar";
++  return <>{(isReply ? annotations : toolbar).filter(slot => slot.id === id).map(slot => <PluginSlotMount key={`${slot.pluginId}:${slot.id}`}
++    slot={slot} context={{ companyId: company, entityType: isReply ? "comment" : "agent",
++      entityId: isReply ? comment : agent, parentEntityId: issue }}
++    componentProps={{ chat: { company, agent, user, issue, events }, placement, comment, ...props }}
++    fallback={null} />)}</>;
++}
