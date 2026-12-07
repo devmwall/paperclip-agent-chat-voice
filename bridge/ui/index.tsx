@@ -3,6 +3,7 @@ import { Headphones, Mic, MicOff, PhoneOff, Square, Volume2 } from "lucide-react
 import { usePluginAction } from "@paperclipai/plugin-sdk/ui";
 import { MediaPeer, type SpeechEvent } from "./MediaPeer";
 import { VoiceStatus } from "./VoiceStatus";
+import { spokenMarkdown } from "./spokenMarkdown";
 import { finalReply, publishedReply, type IssueComment } from "./finalReply";
 export { VoiceSettings } from "./VoiceSettings";
 
@@ -138,7 +139,7 @@ function Controller({ agent, user, company, issue, events }: Chat) {
         if (!request.comment) throw new Error("Message not confirmed. Check the conversation before resending.");
         setAgentState("Working");
         const reply = await finalReply(request.comment, agent, media.abort.signal);
-        if (current.autoPlayback && peer.current === media && epoch === generation.current) media.send("speak", reply);
+        if (current.autoPlayback && peer.current === media && epoch === generation.current) media.send("speak", spokenMarkdown(reply));
       } finally {
         if (pending.current === request) pending.current = null;
         if (peer.current === media) setAgentState("");
@@ -187,8 +188,11 @@ function Controller({ agent, user, company, issue, events }: Chat) {
       readRequest.current?.abort();
       const request = new AbortController();
       readRequest.current = request;
-      void publishedReply(company, issue, agent, run, request.signal, comment).then(text => {
-        if (!request.signal.aborted) start("read", text);
+      void publishedReply(company, issue, agent, run, request.signal, comment).then(reply => {
+        if (request.signal.aborted) return;
+        const text = spokenMarkdown(reply);
+        if (!text) throw new Error("This reply has no text to read aloud.");
+        start("read", text);
       }).catch(err => {
         if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Reply unavailable.");
       });
@@ -205,7 +209,7 @@ function Controller({ agent, user, company, issue, events }: Chat) {
       const epoch = ++generation.current;
       setAgentState("Working");
       void finalReply(comment, agent, media.abort.signal).then(reply => {
-        if (peer.current === media && generation.current === epoch) media.send("speak", reply);
+        if (peer.current === media && generation.current === epoch) media.send("speak", spokenMarkdown(reply));
       }).catch(err => {
         if (peer.current === media) setError(err instanceof Error ? err.message : "Reply unavailable.");
       }).finally(() => {

@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium, devices } from "playwright-core";
 
 import { acl, agent, companyPath, origin } from "./board.mjs";
+import { spokenMarkdown } from "../bridge/ui/spokenMarkdown.ts";
 
 const info = acl.agents[agent];
 assert.ok(agent && process.env.TEST_WAV && process.env.BOARD_LOGIN);
@@ -39,6 +40,11 @@ async function verify() {
       if (url.pathname.startsWith("/assets/")) return route.fulfill({ path: path.join(process.env.STAGE_UI, url.pathname) });
       return route.continue();
     });
+  }
+  if (process.env.PLUGIN_UI) {
+    const { id } = await (await ctx.request.get(origin + "/api/plugins/asbilled.session-bridge")).json();
+    await page.route(`**/_plugins/${id}/ui/index.js*`, route =>
+      route.fulfill({ path: process.env.PLUGIN_UI, contentType: "text/javascript" }));
   }
   await page.addInitScript(() => {
     window.voicePeers = []; window.spoken = [];
@@ -109,7 +115,7 @@ async function verify() {
     const comment = await (await selected).json();
     assert.equal(comment.authorAgentId, agent);
     await audible();
-    assert.equal(await page.evaluate(() => window.spoken.filter(e => e.reason === "manual").map(e => e.text).join("")), comment.body);
+    assert.equal(await page.evaluate(() => window.spoken.filter(e => e.reason === "manual").map(e => e.text).join("")), spokenMarkdown(comment.body));
     assert.equal((await latestPeer()).mic, false);
     assert.equal(await page.getByRole("meter", { name: "Microphone input level" }).count(), 0);
     assert.equal(submitted.length, 0);

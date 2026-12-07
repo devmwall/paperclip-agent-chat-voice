@@ -4,7 +4,7 @@ import { configSchema } from "./settings.js";
 export default {
   id: "asbilled.session-bridge",
   apiVersion: 1,
-  version: "0.4.1",
+  version: "0.4.2",
   displayName: "Paperclip Voice",
   description: "Converse with explicitly authorized Paperclip agents.",
   author: "AsBilled",

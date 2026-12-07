@@ -68,8 +68,8 @@ export class MediaPeer {
     if (this.channel.readyState !== "open") throw new Error("Voice connection is closed");
     // SCTP messages have a negotiated byte ceiling; retain order and every
     // paragraph even when a published answer is longer than one message.
-    if (type === "speak" && text) {
-      let rest = text;
+    if (type === "speak") {
+      let rest = text ?? "";
       while (rest.length > 6000) {
         const space = rest.lastIndexOf(" ", 6000);
         let end = space > 3000 ? space + 1 : 6000;

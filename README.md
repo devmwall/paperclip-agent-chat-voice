@@ -16,7 +16,7 @@ Speech recognition and playback run on your own host. The plugin does not record
 
    ```bash
    sudo npm install --prefix /opt/paperclip-plugins --omit=dev --ignore-scripts \
-     paperclip-plugin-agent-chat-voice@0.4.1
+     paperclip-plugin-agent-chat-voice@0.4.2
    export VOICE_PACKAGE=/opt/paperclip-plugins/node_modules/paperclip-plugin-agent-chat-voice
    ```
 
@@ -25,7 +25,7 @@ Speech recognition and playback run on your own host. The plugin does not record
 3. **Install by name in Paperclip** using **Install Plugin** or a Paperclip CLI signed in as an instance administrator and pointed at this board:
 
    ```bash
-   paperclipai plugin install paperclip-plugin-agent-chat-voice --version 0.4.1
+   paperclipai plugin install paperclip-plugin-agent-chat-voice --version 0.4.2
    ```
 
 4. Open **Settings → Instance → Plugins → Paperclip Voice → Configure** and click **Test Configuration**. Then open an authorized agent’s chat. The microphone and headphones buttons appear above the composer.
@@ -40,6 +40,8 @@ Speech recognition and playback run on your own host. The plugin does not record
 | Stop speaking or listening | **Mute**, **Interrupt audio**, or **End voice** | Mute the microphone, cut off playback, or close the call. Ending voice leaves accepted agent work and chat history intact. |
 
 During calls and dictation, the microphone level meter responds to incoming sound before transcription. You can keep typing during a call. A spoken turn does not send an unsent typed draft or its attachments.
+
+Read-aloud and automatic playback speak the text of a Markdown reply. For example, `**Read the [setup guide](https://example.org/guide)**` is spoken as “Read the setup guide.” Code is read without its backticks or fences. The saved message keeps its formatting.
 
 ## Configure it
 
